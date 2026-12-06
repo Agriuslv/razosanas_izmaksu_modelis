@@ -22,6 +22,7 @@ Meža mašīnu ražošanas izmaksu aprēķins. Lietotnē ir trīs sadaļas:
    ```r
    source("tests/parbaude_pret_excel.R", encoding = "UTF-8")   # A modelis pret Excel
    source("tests/parbaude_modelis_b.R",  encoding = "UTF-8")   # B modelis
+   source("tests/salidzinajums_a_b.R",   encoding = "UTF-8")   # A un B salīdzinājums
    ```
 
 ## Struktūra
@@ -33,6 +34,7 @@ Meža mašīnu ražošanas izmaksu aprēķins. Lietotnē ir trīs sadaļas:
 | `R/ui_detalizetais.R`, `R/server_detalizetais.R` | A modeļa saskarne un serveris |
 | `R/b_parametri.R`, `R/b_aprekins.R` | B modeļa noklusējuma vērtības un aprēķins (`aprekins_b()`, `scenariji_b()`) |
 | `R/ui_vienkarsotais.R` | B modeļa saskarne un serveris |
+| `R/kartesana_a_b.R` | A modeļa ievaddatu pārnešana uz B (`kartet_a_uz_b()`) un salīdzinājuma tabula |
 | `R/ui_palig.R` | Kopīgas palīgfunkcijas: ievades tabulas, formatēšana, grafiki |
 | `tests/` | Pārbaudes skripti |
 | `docs/literatura_izmaksu_kalkulatori.md` | Literatūras pārskats par publicētiem izmaksu kalkulatoriem |
@@ -51,6 +53,23 @@ pb <- noklusetie_parametri_b(); pb$kk_dala <- 100; pb$razig_kk[["harv"]] <- 8.6
 aprekins_b(pb)$t_pozicijas
 scenariji_b(pb)
 ```
+
+## A un B modeļa salīdzinājums
+
+B sadaļā poga **„Pārņemt vērtības no A modeļa”** ievieto B laukos A modeļa harvestera un forvardera datus,
+un kartīte **„Salīdzinājums ar A modeli”** rāda abu modeļu izmaksas € uz m³ blakus.
+Ar A noklusējuma datiem (bērza krājas kopšana) rezultāts, € uz m³ ar mizu:
+
+| | A | B ar A datiem | B ar Somijas piemēru |
+|---|---|---|---|
+| Harvesters | 25,37 | 25,12 (−1,0 %) | 7,07 |
+| Forvarders | 17,26 | 17,31 (+0,3 %) | 5,34 |
+| Kopā | 42,63 | 42,43 (−0,5 %) | 12,41 |
+
+Ar vienādiem ievaddatiem atšķiras tikai kapitāla izmaksu aprēķins (A — annuitāte, aprīkojumam savs
+kalpošanas laiks; B — lineārs nolietojums un procenti no vidējā kapitāla). Lielā starpība starp noklusējumiem
+rodas no ražīguma (harvesters 4,65 pret 16,2 m³/h), nevis no metodes; stundas izmaksas ir līdzīgas
+(harvesters 118 pret 114 €/h, forvarders 89 pret 86 €/h).
 
 ## Piezīmes
 

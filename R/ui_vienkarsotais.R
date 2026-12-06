@@ -43,6 +43,20 @@ ievades_b_globalie <- function() {
   )
 }
 
+# Ievieto B parametru sarakstu b (kā noklusetie_parametri_b()) ievades laukos
+iestatit_b <- function(session, b, cipari = 4) {
+  for (i in seq_len(nrow(PARAM_B))) {
+    for (m in names(MASINAS_B)) {
+      updateNumericInput(session, paste0("b_", PARAM_B$id[i], "__", m),
+                         value = round(b[[PARAM_B$id[i]]][[m]], cipari))
+    }
+  }
+  for (i in seq_len(nrow(PARAM_B_GLOBALI))) {
+    updateNumericInput(session, paste0("b_", PARAM_B_GLOBALI$id[i]),
+                       value = round(b[[PARAM_B_GLOBALI$id[i]]], cipari))
+  }
+}
+
 zimet_struktura_b <- function(r) {
   m <- names(MASINAS_B)
   mat <- rbind(
@@ -90,6 +104,7 @@ ui_vienkarsotais <- function() {
       div(
         class = "d-flex flex-wrap gap-2 mb-2",
         actionButton("b_atjaunot", "Atjaunot noklusējuma vērtības", class = "btn-outline-secondary btn-sm"),
+        actionButton("b_no_a", "Pārņemt vērtības no A modeļa", class = "btn-outline-secondary btn-sm"),
         downloadButton("b_lejupielade", "Lejupielādēt rezultātus (CSV)", class = "btn-outline-primary btn-sm")
       ),
       accordion(
@@ -109,6 +124,14 @@ ui_vienkarsotais <- function() {
         value_box(title = "Harvesters, € / m³",                 value = textOutput("b_vb_harv")),
         value_box(title = "Forvarders, € / m³",                 value = textOutput("b_vb_forw")),
         value_box(title = "Kopā (ciršana + pievešana), € / m³", value = textOutput("b_vb_kopa"))
+      ),
+      card(
+        card_header("Salīdzinājums ar A modeli"),
+        p(class = "piezime",
+          "A modeļa izmaksas pēc pašreizējiem A sadaļas ievaddatiem (€ uz m³ ar mizu, bez kokveža). ",
+          "Starpība raksturo metodi tikai tad, ja B ievaddati pārņemti no A (poga „Pārņemt vērtības no A modeļa”); ",
+          "tad vienīgā atšķirība ir kapitāla izmaksu aprēķins."),
+        tableOutput("b_t_salidz")
       ),
       card(card_header("Izmaksas pa pozīcijām"), tableOutput("b_t_pozicijas")),
       card(card_header("Izmaksu struktūra, € / m³"), plotOutput("b_p_struktura", height = "320px")),
@@ -230,16 +253,46 @@ server_vienkarsotais <- function(input, output, session) {
   }, align = "lrrrrrrrrr", striped = TRUE, hover = TRUE, spacing = "xs")
 
   observeEvent(input$b_atjaunot, {
-    for (i in seq_len(nrow(PARAM_B))) {
-      for (m in names(MASINAS_B)) {
-        updateNumericInput(session, paste0("b_", PARAM_B$id[i], "__", m), value = PARAM_B[[m]][i])
-      }
-    }
-    for (i in seq_len(nrow(PARAM_B_GLOBALI))) {
-      updateNumericInput(session, paste0("b_", PARAM_B_GLOBALI$id[i]), value = PARAM_B_GLOBALI$vertiba[i])
-    }
+    iestatit_b(session, noklusetie_parametri_b())
     showNotification("Atjaunotas noklusējuma vērtības (Pesonen et al. 2026).", type = "message")
   })
+
+  observeEvent(input$b_no_a, {
+    pa <- p_no_input_a(input)
+    if (length(attr(pa, "tuksi")) > 0) {
+      showNotification("A sadaļā ir tukši ievades lauki — vispirms tos aizpildiet.", type = "error", duration = 8)
+      return()
+    }
+    b <- tryCatch(kartet_a_uz_b(pa), error = function(e) e)
+    if (inherits(b, "error")) {
+      showNotification(paste("Neizdevās pārņemt vērtības:", conditionMessage(b)), type = "error", duration = 8)
+      return()
+    }
+    if (!isTRUE(attr(b, "ok"))) {
+      showNotification(paste(attr(b, "piezimes"), collapse = " "), type = "error", duration = 8)
+      return()
+    }
+    iestatit_b(session, b)
+    showNotification(paste(c("B modelī ievietotas A modeļa vērtības (harvesters un forvarders).",
+                             attr(b, "piezimes")), collapse = " "), type = "message", duration = 8)
+  })
+
+  ra <- reactive({
+    pa <- p_no_input_a(input)
+    validate(need(length(attr(pa, "tuksi")) == 0, "A sadaļā ir tukši ievades lauki."))
+    r <- tryCatch(aprekins(pa), error = function(e) e)
+    validate(need(!inherits(r, "error"), "A modeļa aprēķina kļūda."))
+    validate(need(isTRUE(r$ok), "A modelī izmaksas nav aprēķināmas (sk. A brīdinājumus)."))
+    r
+  })
+  ra_d <- debounce(ra, 500)
+
+  output$b_t_salidz <- renderTable({
+    d <- salidzinat_a_b(ra_d(), rb())
+    for (j in 2:4) d[[j]] <- fmt(d[[j]], 2)
+    d[[5]] <- fmt(d[[5]], 1)
+    d
+  }, align = "lrrrr", striped = TRUE, spacing = "xs")
 
   output$b_lejupielade <- downloadHandler(
     filename = function() paste0("vienkarsotais_modelis_", format(Sys.time(), "%Y%m%d_%H%M"), ".csv"),

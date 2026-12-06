@@ -338,7 +338,14 @@ aprekins <- function(p) {
     kopa_eur_m3 = sum(eur_m3), kopa_eur_m3_ap = sum(eur_m3_ap), kopa_eur_ha = sum(eur_ha),
     pamezs_eur_ha = p$pamezs[["harv"]] * (1 + p$pelna / 100),
     t_kopsavilkums = t_kopsavilkums, t_invest = t_invest, t_laiks = t_laiks,
-    t_pers = t_pers, t_ekspl = t_ekspl, t_vide = t_vide, t_razig = t_razig
+    t_pers = t_pers, t_ekspl = t_ekspl, t_vide = t_vide, t_razig = t_razig,
+    # pozīcijas A -> B pārnešanai (kartet_a_uz_b)
+    darba_h = darba_h, virsst_h = virsst_h, algas = algas, virsst_eur = virsst_eur,
+    soc_eur = soc_eur, atval_eur = atval_eur, parbr_eur = parbr_eur, dn_eur = dn_eur,
+    apm_eur = apm_eur, apdr_p_eur = apdr_p_eur, citas_p = citas_p,
+    degv_l_h = degv_l_h, degv_cena_neto = degv_cena_neto, e_nodokli = e_nodokli,
+    e_apdr = e_apdr, e_smer = e_smer, e_kedes = e_kedes, e_celmi = e_celmi, e_hidr = e_hidr,
+    e_apkope = e_apkope, e_citas = e_citas, e_parv = e_parv, e_pamezs = e_pamezs
   )
 }
 

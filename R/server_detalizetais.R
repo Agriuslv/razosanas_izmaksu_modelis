@@ -2,42 +2,45 @@
 # A. Detalizētais modelis — serveris
 # =============================================================================
 
+# A modeļa ievaddati no Shiny input -> parametru saraksts p (izmanto arī B modelis)
+p_no_input_a <- function(input) {
+  p <- noklusetie_parametri()
+  tuksi <- character(0)
+  for (i in seq_len(nrow(PARAM_MASINAS))) {
+    id <- PARAM_MASINAS$id[i]
+    for (m in names(MASINAS)) {
+      if (is.na(PARAM_MASINAS[[m]][i])) next
+      v <- input[[paste0(id, "__", m)]]
+      if (is.null(v) || is.na(v)) {
+        tuksi <- c(tuksi, sprintf("%s (%s)", PARAM_MASINAS$nosaukums[i], MASINAS[[m]]))
+        next
+      }
+      p[[id]][[m]] <- v
+    }
+  }
+  for (i in seq_len(nrow(PARAM_GLOBALI))) {
+    id <- PARAM_GLOBALI$id[i]
+    v  <- input[[id]]
+    if (is.null(v) || is.na(v)) {
+      tuksi <- c(tuksi, PARAM_GLOBALI$nosaukums[i])
+      next
+    }
+    p[[id]] <- v
+  }
+  if (!is.null(input$suga) && input$suga %in% SUGAS) p$suga <- input$suga
+  p$excel_rezims <- isTRUE(input$excel_rezims)
+  p$harv_man     <- isTRUE(input$harv_man)
+  p$forw_man     <- isTRUE(input$forw_man)
+  attr(p, "tuksi") <- tuksi
+  p
+}
+
 server_detalizetais <- function(input, output, session) {
 
   SARAKSTS <- ievades_saraksts()
 
   # --- Ievaddati -> parametru saraksts p --------------------------------------
-  p_raw <- reactive({
-    p <- noklusetie_parametri()
-    tuksi <- character(0)
-    for (i in seq_len(nrow(PARAM_MASINAS))) {
-      id <- PARAM_MASINAS$id[i]
-      for (m in names(MASINAS)) {
-        if (is.na(PARAM_MASINAS[[m]][i])) next
-        v <- input[[paste0(id, "__", m)]]
-        if (is.null(v) || is.na(v)) {
-          tuksi <- c(tuksi, sprintf("%s (%s)", PARAM_MASINAS$nosaukums[i], MASINAS[[m]]))
-          next
-        }
-        p[[id]][[m]] <- v
-      }
-    }
-    for (i in seq_len(nrow(PARAM_GLOBALI))) {
-      id <- PARAM_GLOBALI$id[i]
-      v  <- input[[id]]
-      if (is.null(v) || is.na(v)) {
-        tuksi <- c(tuksi, PARAM_GLOBALI$nosaukums[i])
-        next
-      }
-      p[[id]] <- v
-    }
-    if (!is.null(input$suga) && input$suga %in% SUGAS) p$suga <- input$suga
-    p$excel_rezims <- isTRUE(input$excel_rezims)
-    p$harv_man     <- isTRUE(input$harv_man)
-    p$forw_man     <- isTRUE(input$forw_man)
-    attr(p, "tuksi") <- tuksi
-    p
-  })
+  p_raw <- reactive(p_no_input_a(input))
   p_d <- debounce(p_raw, 400)
 
   parbaudit_p <- function(p) {
