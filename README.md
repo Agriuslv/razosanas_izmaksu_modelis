@@ -1,7 +1,12 @@
 # Ražošanas izmaksu kalkulators (R Shiny)
 
-Harvestera, forvardera un kokvedēja ražošanas izmaksu aprēķins krājas kopšanas cirtē.
-Pārnests no Excel faila `Prime-cost_calculator_EN_3.xlsx`.
+Meža mašīnu ražošanas izmaksu aprēķins. Lietotnē ir trīs sadaļas:
+
+| Sadaļa | Saturs | Ievaddati |
+|---|---|---|
+| **A. Detalizētais modelis** | Harvesters + forvarders + kokvedējs; ražīgums no audzes datiem (Veibula sadalījums). Pārnests no Excel faila `Prime-cost_calculator_EN_3.xlsx` | ~45 parametri katrai mašīnai + audze un koeficienti |
+| **B. Vienkāršotais modelis** | Harvesters + forvarders; mašīnas stundas izmaksu metode pēc Pesonen et al. 2026 (J. Clean. Prod. 577:149500); ražīgumu ievada tieši; tukšgaitas scenāriji | 18 parametri katrai mašīnai + 4 kopējie |
+| **C. Trešais modelis** | Izstrādes stadijā | — |
 
 ## Palaišana
 
@@ -13,39 +18,60 @@ Pārnests no Excel faila `Prime-cost_calculator_EN_3.xlsx`.
    ```r
    shiny::runApp()   # no projekta mapes
    ```
-3. Pārbaude pret Excel: `source("tests/parbaude_pret_excel.R", encoding = "UTF-8")`
+3. Pārbaudes:
+   ```r
+   source("tests/parbaude_pret_excel.R", encoding = "UTF-8")   # A modelis pret Excel
+   source("tests/parbaude_modelis_b.R",  encoding = "UTF-8")   # B modelis
+   source("tests/salidzinajums_a_b.R",   encoding = "UTF-8")   # A un B salīdzinājums
+   ```
 
 ## Struktūra
 
 | Fails | Saturs |
 |---|---|
-| `app.R` | Lietotnes saskarne un serveris |
-| `R/parametri.R` | **Visas noklusējuma vērtības**, parametru nosaukumi, normatīvās tabulas (minimālais biezums, tilpuma koeficienti) |
-| `R/aprekins.R` | Aprēķina kodols bez Shiny: `aprekins(p)`, `jutiba()`. Komentāros norādītas atbilstošās Excel šūnas |
-| `R/ui_palig.R` | Ievades tabulu ģeneratori, formatēšana, grafiki |
-| `tests/parbaude_pret_excel.R` | Pārbaude, ka Excel saderības režīmā rezultāti sakrīt ar Excel |
-
-Lietotnes cilnes:
-
-1. **Ievades dati** — audze, investīcijas, personāls, ekspluatācija, ražīgums, modeļa koeficienti, normatīvās tabulas. Ievaddatus var saglabāt CSV failā un ielādēt atpakaļ (scenāriji).
-2. **Aprēķins** — € / m³ (ar mizu un apaļo kokmateriālu), € / ha, € / E15 h, izmaksu struktūra, detalizētas tabulas, degvielas patēriņš un emisijas; lejupielāde CSV.
-3. **Jutīguma analīze** — izvēlēta parametra maiņa ±%, katrā punktā tiek pārrēķināts viss modelis.
-4. **Metodika** — aprēķina gaita un atšķirības no Excel.
+| `app.R` | Galvenā izvēlne ar sadaļām A, B, C |
+| `R/parametri.R`, `R/aprekins.R` | A modeļa noklusējuma vērtības, normatīvās tabulas un aprēķins (`aprekins()`, `jutiba()`) |
+| `R/ui_detalizetais.R`, `R/server_detalizetais.R` | A modeļa saskarne un serveris |
+| `R/b_parametri.R`, `R/b_aprekins.R` | B modeļa noklusējuma vērtības un aprēķins (`aprekins_b()`, `scenariji_b()`) |
+| `R/ui_vienkarsotais.R` | B modeļa saskarne un serveris |
+| `R/kartesana_a_b.R` | A modeļa ievaddatu pārnešana uz B (`kartet_a_uz_b()`) un salīdzinājuma tabula |
+| `R/ui_palig.R` | Kopīgas palīgfunkcijas: ievades tabulas, formatēšana, grafiki |
+| `tests/` | Pārbaudes skripti |
+| `docs/literatura_izmaksu_kalkulatori.md` | Literatūras pārskats par publicētiem izmaksu kalkulatoriem |
 
 ## Aprēķina kodols bez lietotnes
 
 ```r
-source("R/parametri.R", encoding = "UTF-8")
-source("R/aprekins.R",  encoding = "UTF-8")
-p <- noklusetie_parametri()
-p$D <- 18; p$suga <- "Egle"; p$fw_att <- 450
-r <- aprekins(p)
-r$t_kopsavilkums
-r$kopa_eur_m3_ap
+# A modelis
+source("R/parametri.R", encoding = "UTF-8"); source("R/aprekins.R", encoding = "UTF-8")
+p <- noklusetie_parametri(); p$D <- 18; p$suga <- "Egle"
+aprekins(p)$t_kopsavilkums
+
+# B modelis
+source("R/b_parametri.R", encoding = "UTF-8"); source("R/b_aprekins.R", encoding = "UTF-8")
+pb <- noklusetie_parametri_b(); pb$kk_dala <- 100; pb$razig_kk[["harv"]] <- 8.6
+aprekins_b(pb)$t_pozicijas
+scenariji_b(pb)
 ```
 
-## Atšķirības no Excel
+## A un B modeļa salīdzinājums
 
-Lietotnē labotas divas Excel kļūdas, kas ietekmē rezultātu (aprīkojuma annuitāte un priedes
-tilpuma koeficienti). Ieslēdzot **Excel saderības režīmu**, tās tiek atkārtotas un rezultāti
-sakrīt ar Excel (kopā 58,66 € / m³ apaļo kokm.; labotajā režīmā 58,62 €). Pilns saraksts — cilnē **Metodika**.
+B sadaļā poga **„Pārņemt vērtības no A modeļa”** ievieto B laukos A modeļa harvestera un forvardera datus,
+un kartīte **„Salīdzinājums ar A modeli”** rāda abu modeļu izmaksas € uz m³ blakus.
+Ar A noklusējuma datiem (bērza krājas kopšana) rezultāts, € uz m³ ar mizu:
+
+| | A | B ar A datiem | B ar Somijas piemēru |
+|---|---|---|---|
+| Harvesters | 25,37 | 25,12 (−1,0 %) | 7,07 |
+| Forvarders | 17,26 | 17,31 (+0,3 %) | 5,34 |
+| Kopā | 42,63 | 42,43 (−0,5 %) | 12,41 |
+
+Ar vienādiem ievaddatiem atšķiras tikai kapitāla izmaksu aprēķins (A — annuitāte, aprīkojumam savs
+kalpošanas laiks; B — lineārs nolietojums un procenti no vidējā kapitāla). Lielā starpība starp noklusējumiem
+rodas no ražīguma (harvesters 4,65 pret 16,2 m³/h), nevis no metodes; stundas izmaksas ir līdzīgas
+(harvesters 118 pret 114 €/h, forvarders 89 pret 86 €/h).
+
+## Piezīmes
+
+- **A modelis:** lietotnē labotas divas Excel kļūdas (aprīkojuma annuitāte un priedes tilpuma koeficienti). Ieslēdzot Excel saderības režīmu, rezultāti sakrīt ar Excel (58,66 € / m³ apaļo kokm.; labotajā režīmā 58,62 €). Pilns saraksts — A sadaļas cilnē Metodika.
+- **B modelis:** noklusējuma vērtības ir Somijas piemērs no publikācijas C pielikuma — tās jāaizstāj ar saviem datiem. Gada apjoms un forvardera nolietojums sakrīt ar publikāciju; kopējās stundas izmaksas sanāk ap 114 / 86 €/G15 h pret publikācijas 131,3 / 96,2, jo publikācijā nav doti pārbraucienu un pārvietošanas attālumi un harvestera nolietojumu no publicētajiem datiem atkārtot nevar.
