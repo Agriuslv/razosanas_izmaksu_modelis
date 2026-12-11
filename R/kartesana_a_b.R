@@ -61,19 +61,15 @@ kartet_a_uz_b <- function(p) {
   b
 }
 
-# Salīdzinājuma tabula: A un B izmaksas, € uz m³ ar mizu (harvesters, forvarders, kopā)
-salidzinat_a_b <- function(ra, rb) {
-  m  <- names(MASINAS_B)
-  a  <- ra$eur_m3[m]
-  b  <- rb$eur_m3[m]
-  df <- data.frame(
-    Mašīna = c(unname(MASINAS_B), "Kopā"),
-    `A, €/m³` = c(a, sum(a)),
-    `B, €/m³` = c(b, sum(b)),
-    check.names = FALSE, stringsAsFactors = FALSE
-  )
+# Salīdzinājuma tabula: A un B izmaksas, € uz m³ ar mizu (rindas = mašīnas, ja vairākas — arī "Kopā")
+salidzinat_a_b <- function(ra, rb, masinas = names(MASINAS_B)) {
+  a <- ra$eur_m3[masinas]
+  b <- rb$eur_m3[masinas]
+  nos <- unname(MASINAS_B[masinas])
+  if (length(masinas) > 1) { a <- c(a, sum(a)); b <- c(b, sum(b)); nos <- c(nos, "Kopā") }
+  df <- data.frame(Mašīna = nos, `A, €/m³` = unname(a), `B, €/m³` = unname(b),
+                   check.names = FALSE, stringsAsFactors = FALSE)
   df$`Starpība B − A, €/m³` <- df$`B, €/m³` - df$`A, €/m³`
   df$`Starpība, %` <- 100 * df$`Starpība B − A, €/m³` / df$`A, €/m³`
-  rownames(df) <- NULL
   df
 }

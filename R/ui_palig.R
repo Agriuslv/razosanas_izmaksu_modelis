@@ -2,14 +2,24 @@
 # Ražošanas izmaksu kalkulators — palīgfunkcijas lietotnes saskarnei
 # =============================================================================
 
-# Krāsas (fiksēta secība; mašīnas krāsa nemainās starp grafikiem)
-KRASAS      <- c(harv = "#257de0", forw = "#f47230", truck = "#00b894", kopa = "#191919")
-KOMP_KRASAS <- c("#257de0", "#f47230", "#00b894", "#f2a600")  # investīcijas, personāls, ekspl., peļņa
-TEKSTS      <- "#191919"
-TEKSTS_2    <- "#666666"
-REZGIS      <- "#e5e5e5"
+# --- Kuras mašīnas rāda lietotnē --------------------------------------------
+# Aprēķins notiek visām mašīnām; nerādītajām izmanto noklusējuma vērtības.
+# Lai atkal rādītu forvarderi, pievieno to šeit, piem. c(harv = "Harvesters", forw = "Forvarders").
+RADIT_A <- c(harv = "Harvesters")
+RADIT_B <- c(harv = "Harvesters")
 
-# Skaitļu formatēšana (latviski: komats, tūkstošu atdalītājs — atstarpe)
+# A modeļa kopējie parametri, kas attiecas tikai uz forvarderi vai kokvedēju (netiek rādīti)
+GLOBALI_A_SLEPTI <- c("fw_iekr", "fw_izkr", "fw_atr_pilns", "fw_atr_tukss", "fw_att", "fw_krava",
+                      "forw_razig_man", "tr_iekr", "tr_izkr", "tr_atr", "tr_att", "tr_telpa",
+                      "k_blv_a_lapu", "k_blv_b_lapu", "k_blv_a_skuj", "k_blv_b_skuj", "k_sort_x")
+
+# --- Krāsas -------------------------------------------------------------------
+KRASAS   <- c(harv = "#257de0", forw = "#f47230", truck = "#00b894", kopa = "#191919")
+TEKSTS   <- "#191919"
+TEKSTS_2 <- "#666666"
+REZGIS   <- "#e5e5e5"
+
+# --- Skaitļu formatēšana (latviski: komats, tūkstošu atdalītājs — atstarpe) ------
 fmt <- function(x, d = 2) {
   x    <- as.numeric(x)
   s    <- formatC(abs(x), format = "f", digits = d)
@@ -41,30 +51,30 @@ fmt_tabula <- function(df) {
 }
 
 # -----------------------------------------------------------------------------
-# Ievades lauku ģeneratori
+# A modeļa ievades lauki
 # -----------------------------------------------------------------------------
-# Tabula: parametrs | mērvienība | Harvesters | Forvarders | Kokvedējs
-masinu_ievades <- function(sadala) {
+# Tabula: parametrs | mērvienība | vērtība katrai rādītajai mašīnai
+masinu_ievades <- function(sadala, masinas = RADIT_A) {
   rows <- PARAM_MASINAS[PARAM_MASINAS$sadala == sadala, ]
+  rows <- rows[rowSums(!is.na(rows[, names(masinas), drop = FALSE])) > 0, ]
   tags$table(
     class = "table table-sm ievade",
     tags$thead(tags$tr(
-      tags$th("Parametrs", style = "width:46%"), tags$th("Mērvienība"),
-      unname(lapply(MASINAS, function(x) tags$th(x, style = "width:14%")))
+      tags$th("Parametrs"), tags$th("Mērvienība"),
+      unname(lapply(masinas, function(x) tags$th(x, style = "width:9rem")))
     )),
     tags$tbody(lapply(seq_len(nrow(rows)), function(i) {
       r <- rows[i, ]
       tags$tr(
         tags$td(r$nosaukums),
         tags$td(class = "mv", r$mervieniba),
-        unname(lapply(names(MASINAS), function(m) {
+        unname(lapply(names(masinas), function(m) {
           v <- r[[m]]
           if (is.na(v)) {
             tags$td(class = "text-muted text-center", "—")
           } else {
             tags$td(numericInput(paste0(r$id, "__", m), label = NULL, value = v,
-                                 step = if (is.na(r$solis)) NA else r$solis,
-                                 width = "100%"))
+                                 step = if (is.na(r$solis)) NA else r$solis, width = "100%"))
           }
         }))
       )
@@ -72,45 +82,45 @@ masinu_ievades <- function(sadala) {
   )
 }
 
-# Tabula: parametrs | mērvienība | vērtība
+# Tabula: parametrs | mērvienība | vērtība (bez forvardera un kokvedēja parametriem)
 globalie_ievades <- function(sadala) {
-  rows <- PARAM_GLOBALI[PARAM_GLOBALI$sadala == sadala, ]
+  rows <- PARAM_GLOBALI[PARAM_GLOBALI$sadala == sadala & !PARAM_GLOBALI$id %in% GLOBALI_A_SLEPTI, ]
   tags$table(
     class = "table table-sm ievade",
     tags$tbody(lapply(seq_len(nrow(rows)), function(i) {
       r <- rows[i, ]
       tags$tr(
-        tags$td(r$nosaukums, style = "width:58%"),
+        tags$td(r$nosaukums),
         tags$td(class = "mv", r$mervieniba),
-        tags$td(numericInput(r$id, label = NULL, value = r$vertiba,
+        tags$td(style = "width:9rem",
+                numericInput(r$id, label = NULL, value = r$vertiba,
                              min = r$min, max = r$max, step = r$solis, width = "100%"))
       )
     }))
   )
 }
 
-# Visu ievades lauku saraksts (saglabāšanai, ielādei un noklusējuma atjaunošanai)
-ievades_saraksts <- function() {
+# Rādīto A ievades lauku saraksts (saglabāšanai, ielādei un noklusējuma atjaunošanai)
+ievades_saraksts <- function(masinas = RADIT_A) {
   rm <- do.call(rbind, lapply(seq_len(nrow(PARAM_MASINAS)), function(i) {
-    v  <- unlist(PARAM_MASINAS[i, names(MASINAS)])
-    ms <- names(MASINAS)[!is.na(v)]
+    v  <- unlist(PARAM_MASINAS[i, names(masinas)])
+    ms <- names(masinas)[!is.na(v)]
     if (length(ms) == 0) return(NULL)
     data.frame(id = paste0(PARAM_MASINAS$id[i], "__", ms),
                nosaukums = paste0(PARAM_MASINAS$nosaukums[i], ", ",
-                                  PARAM_MASINAS$mervieniba[i], " — ", MASINAS[ms]),
-               noklusejums = as.character(v[ms]), tips = "num",
+                                  PARAM_MASINAS$mervieniba[i], " — ", masinas[ms]),
+               noklusejums = as.character(v[!is.na(v)]), tips = "num",
                stringsAsFactors = FALSE)
   }))
-  rg <- data.frame(id = PARAM_GLOBALI$id,
-                   nosaukums = paste0(PARAM_GLOBALI$nosaukums, ", ", PARAM_GLOBALI$mervieniba),
-                   noklusejums = as.character(PARAM_GLOBALI$vertiba), tips = "num",
+  g  <- PARAM_GLOBALI[!PARAM_GLOBALI$id %in% GLOBALI_A_SLEPTI, ]
+  rg <- data.frame(id = g$id, nosaukums = paste0(g$nosaukums, ", ", g$mervieniba),
+                   noklusejums = as.character(g$vertiba), tips = "num",
                    stringsAsFactors = FALSE)
-  rc <- data.frame(id = c("suga", "excel_rezims", "harv_man", "forw_man"),
+  rc <- data.frame(id = c("suga", "excel_rezims", "harv_man"),
                    nosaukums = c("Valdošā koku suga", "Excel saderības režīms",
-                                 "Harvestera ražīgums ievadīts manuāli",
-                                 "Forvardera ražīgums ievadīts manuāli"),
-                   noklusejums = c("Bērzs", "FALSE", "FALSE", "FALSE"),
-                   tips = c("teksts", "log", "log", "log"),
+                                 "Harvestera ražīgums ievadīts manuāli"),
+                   noklusejums = c("Bērzs", "FALSE", "FALSE"),
+                   tips = c("teksts", "log", "log"),
                    stringsAsFactors = FALSE)
   rbind(rm, rg, rc)
 }
@@ -144,38 +154,43 @@ iestatit_ievades <- function(session, d) {
 raksti_csv <- function(df, file, dec = ",") {
   con <- file(file, open = "w", encoding = "UTF-8")
   on.exit(close(con))
-  cat("﻿", file = con)
+  cat("\ufeff", file = con)
   write.table(df, con, sep = ";", dec = dec, row.names = FALSE, qmethod = "double", na = "")
+}
+
+# Galvenie rādītāji vienai mašīnai: data.frame(Rādītājs, Vērtība, Mērv.) ar formatētām vērtībām
+raditaju_tabula <- function(nosaukumi, vertibas, cipari, mervienibas) {
+  data.frame(`Rādītājs` = nosaukumi,
+             `Vērtība` = mapply(function(v, d) fmt(v, d), vertibas, cipari),
+             `Mērv.` = mervienibas,
+             check.names = FALSE, stringsAsFactors = FALSE)
 }
 
 # -----------------------------------------------------------------------------
 # Grafiki (base R)
 # -----------------------------------------------------------------------------
-zimet_struktura <- function(r) {
-  m   <- names(MASINAS)
-  mat <- rbind("Investīcijas" = r$invest[m], "Personāls" = r$personals[m],
-               "Ekspluatācija" = r$ekspl[m], "Plānotā peļņa" = r$pelna[m])
-  mat <- sweep(mat, 2, r$apalie[m], "/")
-  colnames(mat) <- MASINAS[m]
-  kopa <- colSums(mat)
-  ymax <- max(kopa) * 1.30
-
-  op <- par(mar = c(2.5, 4.5, 0.5, 0.5), las = 1, col.axis = TEKSTS_2,
-            col.lab = TEKSTS_2, fg = TEKSTS_2, cex.axis = 0.9)
+# Izmaksu pozīcijas vienai mašīnai: horizontāli stabiņi, vērtība pie katra stabiņa
+zimet_komponentes <- function(v, x_nosaukums = "€ / m³") {
+  v  <- v[is.finite(v)]
+  nm <- names(v)
+  op <- par(no.readonly = TRUE)
   on.exit(par(op))
   plot.new()
-  bp <- barplot(mat, plot = FALSE, space = 0.7)
-  plot.window(xlim = c(min(bp) - 0.8, max(bp) + 0.8), ylim = c(0, ymax), xaxs = "i", yaxs = "i")
-  abline(h = pretty(c(0, max(kopa))), col = REZGIS, lwd = 1)
-  op2 <- par(lwd = 2)
-  barplot(mat, col = KOMP_KRASAS, border = "white", space = 0.7, axes = FALSE,
-          add = TRUE, names.arg = colnames(mat), col.axis = TEKSTS)
-  par(op2)
-  axis(2, at = pretty(c(0, max(kopa))), col = NA, col.ticks = NA)
-  mtext("€ / m³ apaļo kokmateriālu", side = 2, line = 3.2, las = 0, col = TEKSTS_2, cex = 0.9)
-  text(bp, kopa, fmt(kopa, 2), pos = 3, col = TEKSTS, font = 2)
-  legend("top", legend = rownames(mat), fill = KOMP_KRASAS, border = "white",
-         bty = "n", horiz = TRUE, cex = 0.85, text.col = TEKSTS, x.intersp = 0.5)
+  kreisa <- max(strwidth(nm, units = "inches", cex = 0.85)) + 0.25
+  par(mai = c(0.75, kreisa, 0.1, 0.55), las = 1, col.axis = TEKSTS_2, fg = TEKSTS_2,
+      cex.axis = 0.85, xpd = FALSE)
+  y  <- rev(seq_along(v))
+  xm <- max(v) * 1.15
+  plot(NA, xlim = c(0, xm), ylim = c(0.4, length(v) + 0.6), axes = FALSE, xlab = "", ylab = "",
+       xaxs = "i", yaxs = "i")
+  iedalas <- pretty(c(0, max(v)))
+  cipari  <- max(0, ceiling(-log10(diff(iedalas)[1]) - 1e-9))
+  abline(v = iedalas, col = REZGIS)
+  rect(0, y - 0.32, v, y + 0.32, col = KRASAS[["harv"]], border = NA)
+  axis(1, at = iedalas, col = NA, col.ticks = TEKSTS_2, labels = fmt(iedalas, cipari))
+  mtext(x_nosaukums, side = 1, line = 2.4, col = TEKSTS_2, cex = 0.85)
+  text(0, y, nm, pos = 2, xpd = TRUE, cex = 0.85, col = TEKSTS)
+  text(v, y, fmt(v, 2), pos = 4, xpd = TRUE, cex = 0.8, col = TEKSTS)
 }
 
 # Tiešās etiķetes līniju galos, izvairoties no pārklāšanās
@@ -185,14 +200,14 @@ izkliedet <- function(y, min_atst) {
   out <- y; out[o] <- ys; out
 }
 
-zimet_jutibu <- function(df, x_nosaukums) {
-  serijas <- c("harv", "forw", "truck", "kopa")
-  nos     <- c(MASINAS, kopa = "Kopā")
-  y <- as.matrix(df[, serijas])
+# Jutīguma grafiks; serijas = kolonnas no jutiba() rezultāta (harv, forw, truck, kopa)
+zimet_jutibu <- function(df, x_nosaukums, serijas = names(RADIT_A)) {
+  nos <- c(MASINAS, kopa = "Kopā")
+  y <- as.matrix(df[, serijas, drop = FALSE])
   x <- df$vertiba
   rng <- range(y, na.rm = TRUE); rng[1] <- min(0, rng[1]); rng[2] <- rng[2] * 1.08
 
-  op <- par(mar = c(4.5, 4.5, 2.5, 8.5), las = 1, col.axis = TEKSTS_2,
+  op <- par(mar = c(4.5, 4.5, 1.5, 8.5), las = 1, col.axis = TEKSTS_2,
             col.lab = TEKSTS_2, fg = TEKSTS_2, cex.axis = 0.9)
   on.exit(par(op))
   plot(range(x, na.rm = TRUE), rng, type = "n", axes = FALSE, xlab = x_nosaukums,
@@ -211,16 +226,18 @@ zimet_jutibu <- function(df, x_nosaukums) {
     if (length(bazes) == 1) points(x[bazes], y[bazes, s], pch = 21, bg = KRASAS[[s]],
                                    col = "white", cex = 1.4, lwd = 2)
   }
-  # tiešās etiķetes pie pēdējā aprēķināmā punkta
-  pedejais <- max(which(stats::complete.cases(y)))
-  if (is.finite(pedejais)) {
+  pilni <- which(stats::complete.cases(y))
+  if (length(pilni) > 0) {
+    pedejais <- max(pilni)
     yl <- izkliedet(y[pedejais, ], diff(rng) * 0.06)
     text(par("usr")[2], yl, paste0(nos[serijas], " ", fmt(y[pedejais, ], 2)),
          pos = 4, xpd = TRUE, col = TEKSTS, cex = 0.85)
   }
-  legend(x = par("usr")[1], y = par("usr")[4], yjust = 0, xpd = TRUE, horiz = TRUE,
-         legend = nos[serijas], col = KRASAS[serijas], lwd = c(2, 2, 2, 3),
-         bty = "n", cex = 0.85, text.col = TEKSTS)
+  if (length(serijas) > 1) {
+    legend(x = par("usr")[1], y = par("usr")[4], yjust = 0, xpd = TRUE, horiz = TRUE,
+           legend = nos[serijas], col = KRASAS[serijas], lwd = ifelse(serijas == "kopa", 3, 2),
+           bty = "n", cex = 0.85, text.col = TEKSTS)
+  }
 }
 
 # Mērvienība jutīguma parametram

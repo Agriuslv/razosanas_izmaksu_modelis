@@ -110,30 +110,42 @@ aprekins_b <- function(p, tuksg_samaz = 0, uz_darbu = FALSE) {
     degv_darba = degv_darba, degv_tuksg = degv_tuksg, remonts = remonts, materiali = materiali,
     fiksetas = fiksetas, pelna = pelna, kopa = kopa, eur_g15 = eur_g15, eur_m3 = eur_m3,
     kopa_eur_m3 = sum(eur_m3), degv_l = degv_l, degv_t_l = degv_t_l, co2_t = co2_t,
-    co2_tuksg_t = co2_tuksg_t, t_pozicijas = t_pozicijas, t_raditaji = t_raditaji
+    co2_tuksg_t = co2_tuksg_t, t_pozicijas = t_pozicijas, t_raditaji = t_raditaji,
+    komponentes = pozicijas[names(pozicijas) != "Kopā"]
   )
 }
 
 # Tukšgaitas samazināšanas scenāriji (Pesonen et al. 2026, 2. tabula un D pielikums)
-scenariji_b <- function(p) {
+# masinas: kuras mašīnas iekļaut tabulā (ieguvums un CO2 summēti pa tām)
+scenariji_b <- function(p, masinas = names(MASINAS_B)) {
   bau <- aprekins_b(p)
   rindas <- lapply(seq_len(nrow(SCENARIJI_B)), function(i) {
     r <- aprekins_b(p, SCENARIJI_B$samazinajums[i], SCENARIJI_B$uz_darbu[i])
-    data.frame(
-      Scenārijs = SCENARIJI_B$nosaukums[i],
-      `Harvesters G15 h`     = r$g15[["harv"]],
-      `Harvesters €/G15 h`   = r$eur_g15[["harv"]],
-      `Harvesters €/m³`      = r$eur_m3[["harv"]],
-      `Forvarders G15 h`     = r$g15[["forw"]],
-      `Forvarders €/G15 h`   = r$eur_g15[["forw"]],
-      `Forvarders €/m³`      = r$eur_m3[["forw"]],
-      `Kopā €/m³`            = r$kopa_eur_m3,
-      # izmaksu ietaupījums + papildu apjoms, novērtēts ar 1. scenārija €/m³
-      `Ieguvums pret 1., €/gadā` = sum(bau$kopa) - sum(r$kopa) +
-        sum((r$apjoms - bau$apjoms) * bau$eur_m3),
-      `Tukšgaitas CO₂, t/gadā` = sum(r$co2_tuksg_t),
-      check.names = FALSE, stringsAsFactors = FALSE
-    )
+    d <- data.frame(Scenārijs = SCENARIJI_B$nosaukums[i], check.names = FALSE, stringsAsFactors = FALSE)
+    for (m in masinas) {
+      d[[paste(MASINAS_B[[m]], "G15 h")]]   <- r$g15[[m]]
+      d[[paste(MASINAS_B[[m]], "€/G15 h")]] <- r$eur_g15[[m]]
+      d[[paste(MASINAS_B[[m]], "€/m³")]]    <- r$eur_m3[[m]]
+    }
+    if (length(masinas) > 1) d[["Kopā €/m³"]] <- sum(r$eur_m3[masinas])
+    # izmaksu ietaupījums + papildu apjoms, novērtēts ar 1. scenārija €/m³
+    d[["Ieguvums pret 1., €/gadā"]] <- sum(bau$kopa[masinas]) - sum(r$kopa[masinas]) +
+      sum((r$apjoms[masinas] - bau$apjoms[masinas]) * bau$eur_m3[masinas])
+    d[["Tukšgaitas CO₂, t/gadā"]] <- sum(r$co2_tuksg_t[masinas])
+    d
   })
   do.call(rbind, rindas)
+}
+
+# Izmaksu pozīciju tabula vienai mašīnai: €/gadā, €/G15 h, €/m³
+t_komponentes_b <- function(r, m = "harv") {
+  k <- vapply(r$komponentes, function(v) v[[m]], numeric(1))
+  k <- c(k, "Kopā" = sum(k))
+  data.frame(
+    Pozīcija = names(k),
+    `€/gadā` = k,
+    `€/G15 h` = k / r$g15[[m]],
+    `€/m³` = k / r$apjoms[[m]],
+    check.names = FALSE, stringsAsFactors = FALSE, row.names = NULL
+  )
 }

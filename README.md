@@ -4,9 +4,24 @@ Meža mašīnu ražošanas izmaksu aprēķins. Lietotnē ir trīs sadaļas:
 
 | Sadaļa | Saturs | Ievaddati |
 |---|---|---|
-| **A. Detalizētais modelis** | Harvesters + forvarders + kokvedējs; ražīgums no audzes datiem (Veibula sadalījums). Pārnests no Excel faila `Prime-cost_calculator_EN_3.xlsx` | ~45 parametri katrai mašīnai + audze un koeficienti |
-| **B. Vienkāršotais modelis** | Harvesters + forvarders; mašīnas stundas izmaksu metode pēc Pesonen et al. 2026 (J. Clean. Prod. 577:149500); ražīgumu ievada tieši; tukšgaitas scenāriji | 18 parametri katrai mašīnai + 4 kopējie |
+| **A. Detalizētais modelis** | Harvesters; ražīgums no audzes datiem (Veibula sadalījums). Pārnests no Excel faila `Prime-cost_calculator_EN_3.xlsx` | ~45 parametri + audze un koeficienti |
+| **B. Vienkāršotais modelis** | Harvesters; mašīnas stundas izmaksu metode pēc Pesonen et al. 2026 (J. Clean. Prod. 577:149500); ražīgumu ievada tieši; tukšgaitas scenāriji | 18 parametri + 4 kopējie |
 | **C. Trešais modelis** | Izstrādes stadijā | — |
+
+Abās sadaļās kreisajā pusē ir ievaddati (sakļaujamās grupās), labajā — galvenie rezultāti: € / m³,
+€ / stundā, ražīgums, izmaksas pa pozīcijām un to struktūras grafiks. Detalizētās tabulas, jutīguma
+analīze, normatīvās tabulas, scenāriji un metodika ir sakļautas paneļos zem rezultātiem.
+
+**Forvarders un kokvedējs** aprēķina kodolā ir saglabāti, tikai paslēpti saskarnē. Tos var atkal
+parādīt failā `R/ui_palig.R`, papildinot `RADIT_A` (A modelim) vai `RADIT_B` (B modelim), piem.:
+
+```r
+RADIT_A <- c(harv = "Harvesters", forw = "Forvarders", truck = "Kokvedējs")
+RADIT_B <- c(harv = "Harvesters", forw = "Forvarders")
+```
+
+(A modelī forvardera un kokvedēja kopējie parametri ir arī sarakstā `GLOBALI_A_SLEPTI` tajā pašā failā —
+tie jāizņem no saraksta, lai lauki parādītos.)
 
 ## Palaišana
 
@@ -56,9 +71,10 @@ scenariji_b(pb)
 
 ## A un B modeļa salīdzinājums
 
-B sadaļā poga **„Pārņemt vērtības no A modeļa”** ievieto B laukos A modeļa harvestera un forvardera datus,
+B sadaļā poga **„Pārņemt vērtības no A modeļa”** ievieto B laukos A modeļa harvestera datus,
 un kartīte **„Salīdzinājums ar A modeli”** rāda abu modeļu izmaksas € uz m³ blakus.
-Ar A noklusējuma datiem (bērza krājas kopšana) rezultāts, € uz m³ ar mizu:
+Ar A noklusējuma datiem (bērza krājas kopšana) rezultāts, € uz m³ ar mizu (forvardera rindas iegūtas
+ar aprēķina kodolu, skripts `tests/salidzinajums_a_b.R`; saskarnē rāda tikai harvesteri):
 
 | | A | B ar A datiem | B ar Somijas piemēru |
 |---|---|---|---|

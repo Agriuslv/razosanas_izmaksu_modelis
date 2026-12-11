@@ -209,6 +209,19 @@ aprekins <- function(p) {
   izmaksas  <- invest + personals + ekspl                                        # B113
   pelna     <- izmaksas * p$pelna / 100
   kopa      <- izmaksas + pelna                                                  # B117
+
+  # Izmaksu pozīcijas (summa = kopa) — galvenajam pārskatam
+  komponentes <- list(
+    "Kapitāls (mašīna un aprīkojums)"           = invest,
+    "Darbaspēks (alga, virsstundas, nodokļi)"   = algas + virsst_eur + soc_eur + atval_eur,
+    "Citas personāla izmaksas"                  = parbr_eur + dn_eur + apm_eur + apdr_p_eur + citas_p,
+    "Degviela"                                  = e_degv,
+    "Remonts, apkope, eļļas"                    = e_apkope + e_smer + e_hidr,
+    "Ķēžu eļļa, celmu apstrāde, citas"          = e_kedes + e_celmi + e_citas,
+    "Pameža tīrīšana"                           = e_pamezs,
+    "Apdrošināšana, nodokļi, pārvietošana"      = e_apdr + e_nodokli + e_parv,
+    "Plānotā peļņa"                             = pelna
+  )
   eur_plan_h <- kopa / (darba_h + virsst_h)                                      # B119
   eur_e15    <- kopa / e15                                                       # B120
   eur_m3     <- kopa / apjoms                                                    # Outcome!B17
@@ -219,7 +232,7 @@ aprekins <- function(p) {
   degv_gada   <- degv_l_h * e15                                                  # B155
   treil_degv  <- p$parv_km * 2 / 100 * p$treil_degv * p$parv_reizes              # B156
   treil_degv[["truck"]] <- 0
-  km_gada     <- nul(); km_gada[["truck"]] <- p$tr_atr * e15                     # D157
+  km_gada     <- nul(); km_gada[["truck"]] <- p$tr_atr * e15[["truck"]]          # D157
   l_m3        <- degv_gada / apjoms
   l_m3_ap     <- degv_gada / apalie
   c_m3_ap     <- p$k_dd_blivums * l_m3_ap * p$k_dd_c                             # B159
@@ -339,6 +352,7 @@ aprekins <- function(p) {
     pamezs_eur_ha = p$pamezs[["harv"]] * (1 + p$pelna / 100),
     t_kopsavilkums = t_kopsavilkums, t_invest = t_invest, t_laiks = t_laiks,
     t_pers = t_pers, t_ekspl = t_ekspl, t_vide = t_vide, t_razig = t_razig,
+    komponentes = komponentes,
     # pozīcijas A -> B pārnešanai (kartet_a_uz_b)
     darba_h = darba_h, virsst_h = virsst_h, algas = algas, virsst_eur = virsst_eur,
     soc_eur = soc_eur, atval_eur = atval_eur, parbr_eur = parbr_eur, dn_eur = dn_eur,
@@ -353,23 +367,19 @@ aprekins <- function(p) {
 # 4. Jutīguma analīze: viena parametra maiņa, viss pārējais nemainīgs
 # -----------------------------------------------------------------------------
 JUTIBAS_PARAMETRI <- list(
-  "Audzes vidējais caurmērs"                 = list(id = "D",           m = NA),
-  "Augošo koku skaits"                       = list(id = "N",           m = NA),
-  "Izcērtamā daļa no pārpalikuma"            = list(id = "izc_dala",    m = NA),
-  "Harvestera ražīgums"                      = list(id = "razig_reiz",  m = "harv"),
-  "Forvardera ražīgums"                      = list(id = "razig_reiz",  m = "forw"),
-  "Pievešanas attālums"                      = list(id = "fw_att",      m = NA),
-  "Forvardera vidējā krava"                  = list(id = "fw_krava",    m = NA),
-  "Izvešanas attālums"                       = list(id = "tr_att",      m = NA),
-  "Degvielas cena (visām mašīnām)"           = list(id = "degv_cena",   m = "visas"),
-  "Harvestera degvielas patēriņš"            = list(id = "degv_pat",    m = "harv"),
-  "Harvestera cena"                          = list(id = "cena",        m = "harv"),
-  "Forvardera cena"                          = list(id = "cena",        m = "forw"),
-  "Darba samaksas likme (visām mašīnām)"     = list(id = "alga",        m = "visas"),
-  "Harvestera tehniskā pieejamība"           = list(id = "tehn_pieej",  m = "harv"),
-  "Procentu likme (visām mašīnām)"           = list(id = "procenti",    m = "visas"),
-  "Harvestera apkopes un remonta izmaksas"   = list(id = "apkope",      m = "harv"),
-  "Plānotā peļņa"                            = list(id = "pelna",       m = NA)
+  "Audzes vidējais caurmērs"               = list(id = "D",          m = NA),
+  "Augošo koku skaits"                     = list(id = "N",          m = NA),
+  "Izcērtamā daļa no pārpalikuma"          = list(id = "izc_dala",   m = NA),
+  "Harvestera ražīgums"                    = list(id = "razig_reiz", m = "harv"),
+  "Harvestera cena"                        = list(id = "cena",       m = "harv"),
+  "Degvielas patēriņš"                     = list(id = "degv_pat",   m = "harv"),
+  "Degvielas cena"                         = list(id = "degv_cena",  m = "harv"),
+  "Darba samaksas likme"                   = list(id = "alga",       m = "harv"),
+  "Tehniskā pieejamība"                    = list(id = "tehn_pieej", m = "harv"),
+  "Procentu likme"                         = list(id = "procenti",   m = "harv"),
+  "Apkopes un remonta izmaksas"            = list(id = "apkope",     m = "harv"),
+  "Pameža tīrīšanas izmaksas"              = list(id = "pamezs",     m = "harv"),
+  "Plānotā peļņa"                          = list(id = "pelna",      m = NA)
 )
 
 jutiba <- function(p, nosaukums, izmainas_proc) {
@@ -394,4 +404,18 @@ jutiba <- function(p, nosaukums, izmainas_proc) {
                truck = r$eur_m3_ap[["truck"]], kopa = r$kopa_eur_m3_ap)
   }
   do.call(rbind, lapply(izmainas_proc, rinda))
+}
+
+# Izmaksu pozīciju tabula vienai mašīnai: €/gadā, €/E15 h, €/m³ ar mizu, €/m³ apaļo kokm.
+t_komponentes <- function(r, m = "harv") {
+  k <- vapply(r$komponentes, function(v) v[[m]], numeric(1))
+  k <- c(k, "Kopā" = sum(k))
+  data.frame(
+    Pozīcija = names(k),
+    `€/gadā` = k,
+    `€/E15 h` = k / r$e15[[m]],
+    `€/m³ ar mizu` = k / r$apjoms[[m]],
+    `€/m³ apaļo kokm.` = k / r$apalie[[m]],
+    check.names = FALSE, stringsAsFactors = FALSE, row.names = NULL
+  )
 }
